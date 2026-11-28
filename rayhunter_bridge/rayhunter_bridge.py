@@ -29,7 +29,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 
-BRIDGE_VERSION = "1.1.1"
+BRIDGE_VERSION = "1.1.3"
 API_VERSION = 1
 
 BASE = os.getenv(
@@ -687,6 +687,26 @@ class Handler(
 
             return
 
+        # Liveness of the bridge itself. It does not contact Rayhunter, so
+        # startup does not fail while the Orbic is still booting;
+        # /api/status reports whether Rayhunter is reachable.
+        if self.path == "/healthz":
+            self.send_json(
+                200,
+                {
+                    "ok":
+                        True,
+
+                    "api_version":
+                        API_VERSION,
+
+                    "bridge_version":
+                        BRIDGE_VERSION,
+                },
+            )
+
+            return
+
         try:
 
             if self.path == "/api/raw":
@@ -715,24 +735,6 @@ class Handler(
 
                     "error":
                         str(exc),
-                },
-            )
-
-            return
-
-        if self.path == "/healthz":
-
-            self.send_json(
-                200,
-                {
-                    "ok":
-                        True,
-
-                    "api_version":
-                        API_VERSION,
-
-                    "bridge_version":
-                        BRIDGE_VERSION,
                 },
             )
 

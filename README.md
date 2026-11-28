@@ -253,6 +253,8 @@ The examples below use the internal hostname for a local app installation, `loca
 
 GET `/healthz`
 
+Returns 200 while the bridge is running, even if the Orbic is not reachable yet. Use `/api/status` to check Rayhunter itself.
+
 Example:
 ```sh
 curl http://local-rayhunter-bridge:8099/healthz
@@ -260,7 +262,7 @@ curl http://local-rayhunter-bridge:8099/healthz
 Example response:
 
 ```json
-{"ok":true,"api_version":1,"bridge_version":"1.1.1"}
+{"ok":true,"api_version":1,"bridge_version":"1.1.3"}
 ```
 
 
@@ -290,7 +292,7 @@ Example response:
 ```json
 {
   "api_version": 1,
-  "bridge_version": "1.1.1",
+  "bridge_version": "1.1.3",
   "device_id": "rayhunter_orbic",
   "device_name": "Rayhunter (Orbic)",
   "available": true,
@@ -477,9 +479,9 @@ rayhunter_bridge/
 
 | Component | Version |
 |---|---:|
-| Rayhunter Bridge app | `1.1.2` |
-| Bridge API implementation | `1.1.1` |
-| Home Assistant integration | `0.3.2` |
+| Rayhunter Bridge app | `1.1.3` |
+| Bridge API implementation | `1.1.3` |
+| Home Assistant integration | `0.3.3` |
 | Tested EFF Rayhunter | `0.12.0` |
 
 ---

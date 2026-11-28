@@ -1,7 +1,7 @@
 {
   "domain": "rayhunter",
   "name": "Rayhunter",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "config_flow": true,
   "documentation": "https://github.com/zaneprall/rayhunter_bridge",
   "issue_tracker": "https://github.com/zaneprall/rayhunter_bridge/issues",

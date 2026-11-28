@@ -65,87 +65,75 @@ if [ -n "${ADB_SERIAL:-}" ]; then
     ADB_CMD+=( -s "${ADB_SERIAL}" )
 fi
 
-if [ -n "${ADB_SERIAL:-}" ]; then
+# Prints why the ADB target cannot be used yet; prints nothing once it can.
+adb_problem() {
 
-    ADB_STATE="$(
-        "${ADB_CMD[@]}" get-state 2>/dev/null || true
-    )"
+    if [ -n "${ADB_SERIAL:-}" ]; then
 
-    if [ "${ADB_STATE}" != "device" ]; then
-        bashio::log.error \
-            "Configured ADB device '${ADB_SERIAL}' is not usable. State: ${ADB_STATE:-not found}"
+        local state
 
-        bashio::log.error "Current ADB device list:"
-        adb devices -l || true
+        state="$(
+            "${ADB_CMD[@]}" get-state 2>/dev/null || true
+        )"
 
-        exit 1
+        if [ "${state}" != "device" ]; then
+            echo "Configured ADB device '${ADB_SERIAL}' is not usable. State: ${state:-not found}"
+        fi
+
+        return 0
     fi
 
-else
+    adb devices |
+    awk '
+        NR > 1 && NF >= 2 {
+            count[$2]++
+        }
+        END {
+            if (count["unauthorized"])
+                print "ADB can see the USB device, but at least one device is unauthorized."
+            else if (count["offline"])
+                print "ADB can see the USB device, but at least one device is offline."
+            else if (!count["device"])
+                print "No usable ADB devices were detected."
+            else if (count["device"] > 1)
+                print "Multiple usable ADB devices were detected. Set adb_serial to select the Orbic."
+        }
+    '
+}
 
-    DEVICE_COUNT="$(
-        adb devices |
-        awk '
-            NR > 1 && $2 == "device" {
-                count++
-            }
-            END {
-                print count+0
-            }
-        '
-    )"
+# The Orbic can take longer to boot than Home Assistant (after a power
+# outage, for example), and it can be unplugged and replugged. Wait for
+# it instead of exiting, because an exited app stays stopped.
+wait_for_adb() {
 
-    UNAUTHORIZED_COUNT="$(
-        adb devices |
-        awk '
-            NR > 1 && $2 == "unauthorized" {
-                count++
-            }
-            END {
-                print count+0
-            }
-        '
-    )"
+    local problem
+    local last_problem=""
+    local last_logged=0
 
-    OFFLINE_COUNT="$(
-        adb devices |
-        awk '
-            NR > 1 && $2 == "offline" {
-                count++
-            }
-            END {
-                print count+0
-            }
-        '
-    )"
+    while true; do
 
-    if [ "${UNAUTHORIZED_COUNT}" -gt 0 ]; then
-        bashio::log.error \
-            "ADB can see the USB device, but at least one device is unauthorized."
-        exit 1
-    fi
+        problem="$(
+            adb_problem || echo "ADB is not responding."
+        )"
 
-    if [ "${OFFLINE_COUNT}" -gt 0 ]; then
-        bashio::log.error \
-            "ADB can see the USB device, but at least one device is offline."
-        exit 1
-    fi
+        if [ -z "${problem}" ]; then
+            return 0
+        fi
 
-    if [ "${DEVICE_COUNT}" -eq 0 ]; then
-        bashio::log.error \
-            "No usable ADB devices were detected."
-        exit 1
-    fi
+        if [ "${problem}" != "${last_problem}" ] ||
+           [ $(( SECONDS - last_logged )) -ge 300 ]; then
 
-    if [ "${DEVICE_COUNT}" -gt 1 ]; then
-        bashio::log.error \
-            "Multiple usable ADB devices were detected. Set adb_serial to select the Orbic."
+            bashio::log.warning "Waiting for the Orbic: ${problem}"
 
-        adb devices -l || true
+            last_problem="${problem}"
+            last_logged="${SECONDS}"
+        fi
 
-        exit 1
-    fi
-fi
+        sleep 5
+    done
+}
+
+wait_for_adb
 
 bashio::log.info "ADB target is online."
 
@@ -163,18 +151,18 @@ bashio::log.info "============================================================"
     --remove tcp:18080 \
     2>/dev/null || true
 
-if "${ADB_CMD[@]}" forward tcp:18080 tcp:8080; then
+until "${ADB_CMD[@]}" forward tcp:18080 tcp:8080; do
 
-    bashio::log.info \
-        "ADB forwarding established: 127.0.0.1:18080 -> Orbic:8080"
+    bashio::log.warning \
+        "Unable to establish ADB port forwarding; retrying."
 
-else
+    sleep 5
 
-    bashio::log.error \
-        "Unable to establish ADB port forwarding."
+    wait_for_adb
+done
 
-    exit 1
-fi
+bashio::log.info \
+    "ADB forwarding established: 127.0.0.1:18080 -> Orbic:8080"
 
 bashio::log.info "Current ADB forwarding table:"
 adb forward --list || true

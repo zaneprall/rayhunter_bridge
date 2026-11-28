@@ -13,6 +13,7 @@ from homeassistant.components.sensor import (
 )
 from homeassistant.const import (
     EntityCategory,
+    MATCH_ALL,
     PERCENTAGE,
     UnitOfInformation,
 )
@@ -473,6 +474,10 @@ class RayhunterCurrentRecordingSensor(
 
     _attr_name = "Current recording"
     _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    # The manifest entry changes on every poll while recording; keep it
+    # live in the UI but out of the recorder database.
+    _unrecorded_attributes = frozenset({MATCH_ALL})
 
     def __init__(
         self,
@@ -1222,6 +1227,10 @@ class RayhunterBridgeDataSensor(
 
     _attr_name = "Bridge data"
     _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    # The full bridge response changes on every poll while recording;
+    # keep it live in the UI but out of the recorder database.
+    _unrecorded_attributes = frozenset({MATCH_ALL})
 
     def __init__(
         self,
