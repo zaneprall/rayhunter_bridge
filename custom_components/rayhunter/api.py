@@ -77,20 +77,40 @@ class RayhunterClient:
     async def async_delete_old_recordings(self) -> dict[str, Any]:
         """Ask the bridge to delete old recordings."""
 
-        url = f"{self._base_url}/api/recordings/delete-old"
+        # Reading each recording's analysis report can take a while.
+        return await self._async_post(
+            "/api/recordings/delete-old",
+            timeout=300,
+        )
+
+    async def async_start_recording(self) -> dict[str, Any]:
+        """Ask the bridge to start a Rayhunter recording."""
+
+        return await self._async_post(
+            "/api/recordings/start",
+            timeout=30,
+        )
+
+    async def _async_post(
+        self,
+        path: str,
+        timeout: float,
+    ) -> dict[str, Any]:
+        """POST to the bridge and return its JSON result."""
+
+        url = f"{self._base_url}{path}"
 
         try:
-            # Reading each recording's analysis report can take a while.
-            async with asyncio.timeout(300):
+            async with asyncio.timeout(timeout):
                 response = await self._session.post(url)
 
-                # Bridge versions before 1.2.0 have no POST endpoints.
+                # Older bridge versions do not have this endpoint.
                 if response.status in (404, 501):
                     response.release()
 
                     raise RayhunterApiError(
-                        "This version of the Rayhunter Bridge app cannot "
-                        "delete recordings. Update the app to 1.2.0 or newer."
+                        "This version of the Rayhunter Bridge app does not "
+                        "support this. Update the Rayhunter Bridge app."
                     )
 
                 try:
@@ -101,7 +121,7 @@ class RayhunterClient:
 
         except TimeoutError as exc:
             raise RayhunterApiError(
-                "Timed out waiting for Rayhunter Bridge to delete recordings"
+                "Timed out waiting for Rayhunter Bridge"
             ) from exc
 
         except ClientError as exc:

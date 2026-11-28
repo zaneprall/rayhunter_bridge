@@ -33,7 +33,7 @@ from urllib.parse import quote
 from urllib.request import Request, urlopen
 
 
-BRIDGE_VERSION = "1.2.0"
+BRIDGE_VERSION = "1.2.1"
 API_VERSION = 1
 
 BASE = os.getenv(
@@ -1094,6 +1094,72 @@ def auto_cleanup_loop() -> None:
         last_message = message
 
 
+def start_recording() -> tuple[int, dict[str, Any]]:
+    """
+    Start a Rayhunter recording.
+
+    Refused while a recording is running: Rayhunter would end it and
+    start a new one, which resets the current warning state.
+    """
+
+    manifest = json_get(
+        "/api/qmdl-manifest"
+    )
+
+    if (
+        isinstance(manifest, dict)
+        and isinstance(
+            manifest.get("current_entry"),
+            dict,
+        )
+    ):
+        return (
+            409,
+            {
+                "error":
+                    "Rayhunter is already recording.",
+            },
+        )
+
+    status, body = http_post(
+        "/api/start-recording"
+    )
+
+    if status in (200, 202):
+
+        print(
+            "[bridge] Started recording.",
+            flush=True,
+        )
+
+        return (
+            200,
+            {
+                "started":
+                    True,
+            },
+        )
+
+    if status == 507:
+        return (
+            507,
+            {
+                "error":
+                    "Not enough free space on the Orbic to start "
+                    f"recording: {body.strip()[:200]}",
+            },
+        )
+
+    return (
+        502,
+        {
+            "error":
+                "Rayhunter did not start recording: "
+                f"HTTP {status} {body.strip()[:200]}",
+        },
+    )
+
+
 def home_assistant_addresses() -> set[str]:
     """
     Addresses allowed to delete recordings.
@@ -1593,11 +1659,14 @@ class Handler(
     def do_POST(
         self,
     ) -> None:
-        """Delete old recordings when Home Assistant asks."""
+        """Start a recording or delete old ones when Home Assistant asks."""
 
         global _last_cleanup
 
-        if self.path != "/api/recordings/delete-old":
+        if self.path not in (
+            "/api/recordings/delete-old",
+            "/api/recordings/start",
+        ):
             self.send_json(
                 404,
                 {
@@ -1616,8 +1685,38 @@ class Handler(
                 403,
                 {
                     "error":
-                        "Only Home Assistant may delete recordings.",
+                        "Only Home Assistant may change recordings.",
                 },
+            )
+
+            return
+
+        if self.path == "/api/recordings/start":
+
+            try:
+                status_code, result = start_recording()
+
+            except Exception as exc:
+
+                print(
+                    "[bridge] "
+                    f"Start recording request failed: {exc}",
+                    flush=True,
+                )
+
+                self.send_json(
+                    503,
+                    {
+                        "error":
+                            str(exc),
+                    },
+                )
+
+                return
+
+            self.send_json(
+                status_code,
+                result,
             )
 
             return

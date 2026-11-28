@@ -116,8 +116,15 @@ class RayhunterActiveWarningSensor(
     @property
     def is_on(
         self,
-    ) -> bool:
-        """Return warning state."""
+    ) -> bool | None:
+        """Return warning state, or None while nothing is recording."""
+
+        # Rayhunter only analyzes the recording in progress. Without one
+        # nothing is being checked, so do not report Safe.
+        if not self.coordinator.data.get(
+            "recording"
+        ):
+            return None
 
         return bool(
             self.coordinator.data.get(

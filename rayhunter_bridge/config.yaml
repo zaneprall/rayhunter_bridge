@@ -1,5 +1,5 @@
 name: Rayhunter Bridge
-version: "1.2.0"
+version: "1.2.1"
 slug: rayhunter-bridge
 description: USB/ADB bridge exposing EFF Rayhunter state to Home Assistant
 url: https://github.com/zaneprall/rayhunter_bridge

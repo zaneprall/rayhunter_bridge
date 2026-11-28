@@ -67,11 +67,12 @@ Add it from **Settings → Devices & services → Add integration → Rayhunter*
 
 | Entity | Meaning |
 |---|---|
-| **Active warning** | On when Rayhunter has seen a Low, Medium, or High event in the current recording. Informational events don't count. |
-| **Warning severity** | Highest severity in the current recording, or `clear`. |
+| **Active warning** | On when Rayhunter has seen a Low, Medium, or High event in the current recording. Informational events don't count. Unknown while nothing is recording, because nothing is being checked. |
+| **Warning severity** | Highest severity in the current recording, or `clear`. Unknown while nothing is recording. |
 | **Recording** | Whether Rayhunter is recording. |
 | **Storage low** | On below 10 MB free, or when Rayhunter stopped recording because the disk filled up. |
 | **Charging** | Whether the Orbic is charging. It stops charging at a full battery, so a plugged-in Orbic at 100% shows Not charging. |
+| **Start recording** | Button. Starts a recording when Rayhunter isn't recording. |
 | **Delete old recordings** | Button. See [Storage](#storage). |
 
 Diagnostic entities cover the battery, the current recording, warning details, recording counts, disk, and memory.
@@ -101,6 +102,7 @@ curl -s http://local-rayhunter-bridge:8099/api/status | jq
 | `GET /healthz` | 200 while the bridge is running, even if the Orbic isn't reachable yet. |
 | `GET /api/status` | Everything the integration uses. 503 if Rayhunter can't be reached. |
 | `GET /api/raw` | Rayhunter's full `/api/system-stats` and `/api/qmdl-manifest`. |
+| `POST /api/recordings/start` | Used by the Start recording button. Refused while a recording is running. Only accepted from Home Assistant. |
 | `POST /api/recordings/delete-old` | Used by the Delete old recordings button. Only accepted from Home Assistant. |
 
 For an App Store install, replace `local-rayhunter-bridge` with the hostname from the app log.

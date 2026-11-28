@@ -345,8 +345,15 @@ class RayhunterSeveritySensor(
         )
 
     @property
-    def native_value(self) -> str:
-        """Return current severity."""
+    def native_value(self) -> str | None:
+        """Return current severity, or None while nothing is recording."""
+
+        # Without a recording nothing is being checked, so do not report
+        # clear.
+        if not self.coordinator.data.get(
+            "recording"
+        ):
+            return None
 
         value = str(
             self.coordinator.data.get(

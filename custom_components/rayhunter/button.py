@@ -30,6 +30,10 @@ async def async_setup_entry(
 
     async_add_entities(
         [
+            RayhunterStartRecordingButton(
+                coordinator
+            ),
+
             RayhunterDeleteOldRecordingsButton(
                 coordinator
             ),
@@ -151,5 +155,49 @@ class RayhunterDeleteOldRecordingsButton(
             title="Rayhunter recordings",
             notification_id=f"{DOMAIN}_delete_old_recordings",
         )
+
+        await self.coordinator.async_request_refresh()
+
+
+class RayhunterStartRecordingButton(
+    RayhunterEntity,
+    ButtonEntity,
+):
+    """Start a Rayhunter recording when none is running."""
+
+    _attr_name = "Start recording"
+
+    _attr_icon = "mdi:record-rec"
+
+    def __init__(
+        self,
+        coordinator,
+    ) -> None:
+        """Initialize entity."""
+
+        super().__init__(
+            coordinator
+        )
+
+        self._attr_unique_id = (
+            f"{coordinator.data['device_id']}"
+            "_start_recording"
+        )
+
+    async def async_press(
+        self,
+    ) -> None:
+        """Start a recording."""
+
+        try:
+            await (
+                self.coordinator.client
+                .async_start_recording()
+            )
+
+        except RayhunterApiError as exc:
+            raise HomeAssistantError(
+                f"Could not start a Rayhunter recording: {exc}"
+            ) from exc
 
         await self.coordinator.async_request_refresh()
