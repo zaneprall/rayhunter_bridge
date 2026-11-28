@@ -13,6 +13,7 @@ from homeassistant.components.sensor import (
 )
 from homeassistant.const import (
     EntityCategory,
+    MATCH_ALL,
     PERCENTAGE,
     UnitOfInformation,
 )
@@ -344,8 +345,15 @@ class RayhunterSeveritySensor(
         )
 
     @property
-    def native_value(self) -> str:
-        """Return current severity."""
+    def native_value(self) -> str | None:
+        """Return current severity, or None while nothing is recording."""
+
+        # Without a recording nothing is being checked, so do not report
+        # clear.
+        if not self.coordinator.data.get(
+            "recording"
+        ):
+            return None
 
         value = str(
             self.coordinator.data.get(
@@ -473,6 +481,10 @@ class RayhunterCurrentRecordingSensor(
 
     _attr_name = "Current recording"
     _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    # The manifest entry changes on every poll while recording; keep it
+    # live in the UI but out of the recorder database.
+    _unrecorded_attributes = frozenset({MATCH_ALL})
 
     def __init__(
         self,
@@ -1222,6 +1234,10 @@ class RayhunterBridgeDataSensor(
 
     _attr_name = "Bridge data"
     _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    # The full bridge response changes on every poll while recording;
+    # keep it live in the UI but out of the recorder database.
+    _unrecorded_attributes = frozenset({MATCH_ALL})
 
     def __init__(
         self,

@@ -73,3 +73,73 @@ class RayhunterClient:
             )
 
         return data
+
+    async def async_delete_old_recordings(self) -> dict[str, Any]:
+        """Ask the bridge to delete old recordings."""
+
+        # Reading each recording's analysis report can take a while.
+        return await self._async_post(
+            "/api/recordings/delete-old",
+            timeout=300,
+        )
+
+    async def async_start_recording(self) -> dict[str, Any]:
+        """Ask the bridge to start a Rayhunter recording."""
+
+        return await self._async_post(
+            "/api/recordings/start",
+            timeout=30,
+        )
+
+    async def _async_post(
+        self,
+        path: str,
+        timeout: float,
+    ) -> dict[str, Any]:
+        """POST to the bridge and return its JSON result."""
+
+        url = f"{self._base_url}{path}"
+
+        try:
+            async with asyncio.timeout(timeout):
+                response = await self._session.post(url)
+
+                # Older bridge versions do not have this endpoint.
+                if response.status in (404, 501):
+                    response.release()
+
+                    raise RayhunterApiError(
+                        "This version of the Rayhunter Bridge app does not "
+                        "support this. Update the Rayhunter Bridge app."
+                    )
+
+                try:
+                    data = await response.json(content_type=None)
+
+                except ValueError:
+                    data = None
+
+        except TimeoutError as exc:
+            raise RayhunterApiError(
+                "Timed out waiting for Rayhunter Bridge"
+            ) from exc
+
+        except ClientError as exc:
+            raise RayhunterApiError(
+                f"Unable to communicate with Rayhunter Bridge: {exc}"
+            ) from exc
+
+        if not isinstance(data, dict):
+            raise RayhunterApiError(
+                f"Rayhunter Bridge returned HTTP {response.status}"
+            )
+
+        if response.status != 200 or data.get("error"):
+            raise RayhunterApiError(
+                str(
+                    data.get("error")
+                    or f"Rayhunter Bridge returned HTTP {response.status}"
+                )
+            )
+
+        return data

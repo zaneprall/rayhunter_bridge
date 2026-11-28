@@ -1,0 +1,28 @@
+configuration:
+  http_timeout:
+    name: HTTP timeout
+    description: Seconds to wait for each request to Rayhunter.
+  http_retries:
+    name: HTTP retries
+    description: How many times to try each request to Rayhunter.
+  http_backoff_base:
+    name: Retry delay
+    description: Seconds to wait before the first retry. The delay doubles for each later retry.
+  device_id:
+    name: Device ID
+    description: Used in the Home Assistant entity IDs. Changing it creates new entities.
+  device_name:
+    name: Device name
+    description: Name of the Rayhunter device in Home Assistant.
+  adb_serial:
+    name: ADB serial
+    description: Leave empty to use the only connected ADB device. Set it if more than one ADB device is connected.
+  delete_older_than_days:
+    name: Delete recordings older than (days)
+    description: Used by the Delete old recordings button in Home Assistant. Recordings that contain warnings are never deleted.
+  auto_cleanup:
+    name: Automatic cleanup
+    description: When free space on the Orbic drops below the limit below, delete the oldest finished recordings that contain no warnings. If Rayhunter stopped recording because the disk was full, recording is started again once there is space.
+  auto_cleanup_free_mb:
+    name: Free space to keep (MB)
+    description: Automatic cleanup starts when less than this much space is free on the Orbic.

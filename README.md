@@ -1,517 +1,115 @@
 # Rayhunter for Home Assistant
 
-<p align="center">
-  Home Assistant integration for the <a href="https://github.com/EFForg/rayhunter">Electronic Frontier Foundation Rayhunter</a> running on an Orbic RC400L.
-</p>
+Get [EFF Rayhunter](https://github.com/EFForg/rayhunter) alerts from an Orbic RC400L in Home Assistant. The Orbic plugs into your Home Assistant host over USB. No MQTT or cloud service needed.
 
-<p align="center">
-  USB/ADB connection · Native Home Assistant entities · No MQTT required
-</p>
+This project is independent and is **not maintained or endorsed by the Electronic Frontier Foundation**.
 
+![Rayhunter device in Home Assistant](Deviceinfo.png)
 
-## Overview
+## How it works
 
-**Rayhunter for Home Assistant** connects an EFF Rayhunter device directly to Home Assistant OS to monitor potentially suspicious cellular-network behavior.
+There are two parts, and you need both:
 
-The project consists of two pieces:
-
-- **Rayhunter Bridge** — a Home Assistant app that manages USB access, ADB, port forwarding, and communication with Rayhunter.
-- **Rayhunter Integration** — a native Home Assistant custom integration that turns Rayhunter state into devices, sensors, and binary sensors.
-
-The bridge communicates directly with Rayhunter's HTTP API. MQTT, Mosquitto, and external message brokers are not required.
-
-
-![Rayhunter device overview](Deviceinfo.png)
-
-
-### Architecture
-
-```text
-┌─────────────────────┐
-│    Orbic RC400L     │
-│   EFF Rayhunter     │
-└──────────┬──────────┘
-           │
-           │ USB / ADB
-           ▼
-┌─────────────────────┐
-│  Rayhunter Bridge   │
-│ Home Assistant App  │
-└──────────┬──────────┘
-           │
-           │ Internal HTTP API
-           ▼
-┌─────────────────────┐
-│     Rayhunter       │
-│  HA Integration     │
-└──────────┬──────────┘
-           │
-           ▼
-┌─────────────────────┐
-│ Home Assistant      │
-│ Device & Entities   │
-└─────────────────────┘
-           │
-           ▼
-┌─────────────────────┐
-│ Your automation     │
-│                     │
-└─────────────────────┘
-```
-
----
-
-![Rayhunter entity](tool.png)
-## Features
-
-- Direct USB connection between Home Assistant OS and the Orbic RC400L
-- Automatic ADB device detection
-- Persistent ADB port forwarding to the Rayhunter API
-- Native Home Assistant device and entity model
-- Live Rayhunter warning state
-- Warning severity tracking
-- Recording state and metadata
-- Battery and charging status
-- Storage statistics
-- Memory statistics
-- Rayhunter runtime information
-- Home Assistant Supervisor discovery
-- Automatic unavailable state if communication fails
-- No MQTT dependency
-- No cloud dependency
-
----
-
-## Home Assistant Entities
-
-### Primary
-
-| Entity | Description |
-|---|---|
-| **Active warning** | Indicates whether Rayhunter has detected a Low, Medium, or High severity event |
-| **Warning severity** | Highest warning severity observed during the current recording |
-| **Recording** | Indicates whether Rayhunter is currently recording |
-| **Plugged in** | Orbic external-power state |
-
-### Diagnostics
-
-The integration also exposes:
-
-- Battery level
-- Bridge version and bridge data
-- Current recording
-- Current recording start time
-- Current recording size
-- Current recording last-message time
-- Current recording GPS mode
-- Current recording compression state
-- Completed recording count
-- Total recording count
-- Warning count
-- Last warning
-- Last warning time
-- Disk total
-- Disk used
-- Disk free
-- Disk usage percentage
-- Memory total
-- Memory used
-- Memory free
-
-Storage and memory values use Home Assistant-native KiB/MiB units.
-
----
-
-## Warning Behavior
-
-Rayhunter reports four event severities:
-
-```text
-Informational
-Low
-Medium
-High
-```
-
-For Home Assistant:
-
-- **Informational** does not activate the warning sensor.
-- **Low**, **Medium**, and **High** activate `Active warning`.
-- `Warning severity` reflects the highest warning observed during the current recording.
-- Starting a new recording resets the current warning state.
-
-If communication with Rayhunter is lost, the integration becomes **Unavailable** instead of incorrectly reporting a safe state.
-
----
+- **Rayhunter Bridge** is a Home Assistant app. It connects to the Orbic over USB and ADB and serves Rayhunter's state on Home Assistant's internal network.
+- **Rayhunter** is a custom integration. It polls the bridge every 3 seconds and creates the device and its entities.
 
 ## Requirements
 
-This project is currently designed and tested around:
-
-- Home Assistant OS
-- Raspberry Pi 4
-- Orbic RC400L
-- EFF Rayhunter
-- USB connection between the Home Assistant host and Orbic
-- ADB enabled on the Orbic
-
-Current tested Rayhunter version:
-
-```text
-0.12.0
-```
-
-Other Home Assistant OS hardware may work as long as USB passthrough and the required architecture are supported.
-
-The bridge currently supports:
-
-```text
-aarch64
-amd64
-```
-
----
+- Home Assistant OS on aarch64 or amd64. Tested on Raspberry Pi 4 and Home Assistant Green.
+- An Orbic RC400L running Rayhunter (tested with 0.12.0), with ADB enabled and authorized.
+- The Orbic plugged directly into the Home Assistant host with USB.
 
 ## Installation
 
-### 1. Install the Rayhunter Bridge app
+### With the terminal (recommended)
 
+1. Install and open the **Terminal & SSH** app from **Settings → Apps → App Store**.
+2. Run:
 
-#### Option A: Add this repository to the Home Assistant App Store
+   ```sh
+   APPS=/local_apps; [ -d "$APPS" ] || APPS=/addons
+   git clone https://github.com/zaneprall/rayhunter_bridge.git "$APPS/rayhunter-bridge"
+   mkdir -p /homeassistant/custom_components
+   cp -a "$APPS/rayhunter-bridge/custom_components/rayhunter" /homeassistant/custom_components/
+   ha store reload
+   ```
 
-In Home Assistant, open:
+3. Restart Home Assistant.
+4. In **Settings → Apps → App Store → Local apps**, install and start **Rayhunter Bridge**.
+5. In **Settings → Devices & services**, add the discovered **Rayhunter**.
 
-Settings → Apps → App Store → Repositories
-
-Add:
-
-```text
-https://github.com/zaneprall/rayhunter_bridge
-```
-
-Then install **Rayhunter Bridge**.
-
-
-#### Option B: Clone the repository locally
-
-From the Home Assistant SSH/Terminal environment:
+To update, run the commands below, then update the app from its page and restart Home Assistant. To try a branch, run `git fetch && git checkout BRANCH` after the `cd` line; use `main` to go back.
 
 ```sh
-git clone https://github.com/zaneprall/rayhunter_bridge.git /addons/rayhunter-bridge
-```
-
-Then reload the Home Assistant App Store:
-
-```sh
+APPS=/local_apps; [ -d "$APPS" ] || APPS=/addons
+cd "$APPS/rayhunter-bridge"
+git pull
+rm -rf /homeassistant/custom_components/rayhunter
+cp -a custom_components/rayhunter /homeassistant/custom_components/
 ha store reload
 ```
 
-The local Rayhunter Bridge app should then appear in the App Store and can be installed normally.
+### With the App Store and HACS
 
+1. In **Settings → Apps → App Store**, open the menu, select **Repositories**, and add `https://github.com/zaneprall/rayhunter_bridge`. Install and start **Rayhunter Bridge**.
+2. In HACS, open the menu, select **Custom repositories**, and add the same URL with the type **Integration**. Download **Rayhunter**.
+3. Restart Home Assistant, then add the discovered **Rayhunter** in **Settings → Devices & services**.
 
-### 2. Connect the Orbic
+No HACS? Use the terminal method instead. Install the app one way only, because only one copy can use the Orbic's USB connection.
 
-Connect the Orbic RC400L directly to the Home Assistant host over USB.
+### If Rayhunter is not discovered
 
-ADB must already be enabled and authorized on the device.
+Add it from **Settings → Devices & services → Add integration → Rayhunter**. The bridge URL is `http://local-rayhunter-bridge:8099` for the terminal install. For the App Store install, copy it from the app log line that starts with `Published Rayhunter discovery information:`.
 
-### 3. Install the custom integration
+## Entities
 
-The Home Assistant integration is included in [custom_components/rayhunter](custom_components/rayhunter).
+![Rayhunter entities](tool.png)
 
-Copy that directory to `/config/custom_components/rayhunter`. Installing the bridge app alone does not install the custom integration.
+| Entity | Meaning |
+|---|---|
+| **Active warning** | On when Rayhunter has seen a Low, Medium, or High event in the current recording. Informational events don't count. Unknown while nothing is recording, because nothing is being checked. |
+| **Warning severity** | Highest severity in the current recording, or `clear`. Unknown while nothing is recording. |
+| **Recording** | Whether Rayhunter is recording. |
+| **Storage low** | On below 10 MB free, or when Rayhunter stopped recording because the disk filled up. |
+| **Charging** | Whether the Orbic is charging. It stops charging at a full battery, so a plugged-in Orbic at 100% shows Not charging. |
+| **Start recording** | Button. Starts a recording when Rayhunter isn't recording. |
+| **Delete old recordings** | Button. See [Storage](#storage). |
 
-If you cloned the repository using Option B, run:
+Diagnostic entities cover the battery, the current recording, warning details, recording counts, disk, and memory.
 
-```sh
-mkdir -p /config/custom_components
-cp -a /addons/rayhunter-bridge/custom_components/rayhunter /config/custom_components/
-```
+Warnings reset when a new recording starts. If the bridge or the Orbic can't be reached, the entities become unavailable instead of showing a safe state.
 
-If you used Option A, [download the repository ZIP](https://github.com/zaneprall/rayhunter_bridge/archive/refs/heads/main.zip), extract it, and copy `custom_components/rayhunter` to the same destination.
+## Storage
 
-Then restart Home Assistant Core.
+The Orbic has about 215 MB for recordings, and Rayhunter never deletes them. Below 1 MB free it stops recording and does not start again, so nothing is being monitored.
 
-A packaged integration installation method may be added later.
+- **Delete old recordings** deletes finished recordings older than 14 days.
+- **Automatic cleanup** is off by default. When on, it deletes the oldest finished recordings, one a minute, while less than 20 MB is free. If Rayhunter stopped because the disk was full, it starts recording again.
+- Neither one deletes the recording in progress, recordings with warnings, or recordings whose analysis can't be read. Download anything you want to keep from Rayhunter's web page first.
 
-### 4. Start Rayhunter Bridge
+Set these in the app's **Configuration** tab: `delete_older_than_days` (default 14), `auto_cleanup` (default off), and `auto_cleanup_free_mb` (default 20).
 
-Start the Rayhunter Bridge app.
+## Bridge API
 
-The app publishes Supervisor discovery information, allowing Home Assistant to discover the internal bridge address automatically.
+The app serves a small API on port 8099 inside Home Assistant's internal network. From the Terminal & SSH app:
 
-Manual integration configuration remains available as a fallback.
-
----
-## API Examples
-
-The Rayhunter Bridge exposes a small read-only HTTP API on port `8099`.
-
-The examples below use the internal hostname for a local app installation, `local-rayhunter-bridge`. For an App Store repository installation, use the bridge hostname discovered by Home Assistant. Run these commands from an environment that can reach the app's internal network.
-
-### Health check
-
-GET `/healthz`
-
-Example:
-```sh
-curl http://local-rayhunter-bridge:8099/healthz
-```
-Example response:
-
-```json
-{"ok":true,"api_version":1,"bridge_version":"1.1.1"}
-```
-
-
-### Current status
-
-GET `/api/status`
-
-Example:
-```sh
-curl http://local-rayhunter-bridge:8099/api/status
-```
-Pretty-printed with jq:
 ```sh
 curl -s http://local-rayhunter-bridge:8099/api/status | jq
 ```
-This endpoint returns the bounded state used by Home Assistant, including:
 
-- device availability
-- recording state
-- warning state and severity
-- battery state
-- disk and memory statistics
-- Rayhunter runtime information
-- current recording metadata
+| Endpoint | Returns |
+|---|---|
+| `GET /healthz` | 200 while the bridge is running, even if the Orbic isn't reachable yet. |
+| `GET /api/status` | Everything the integration uses. 503 if Rayhunter can't be reached. |
+| `GET /api/raw` | Rayhunter's full `/api/system-stats` and `/api/qmdl-manifest`. |
+| `POST /api/recordings/start` | Used by the Start recording button. Refused while a recording is running. Only accepted from Home Assistant. |
+| `POST /api/recordings/delete-old` | Used by the Delete old recordings button. Only accepted from Home Assistant. |
 
-Example response:
-```json
-{
-  "api_version": 1,
-  "bridge_version": "1.1.1",
-  "device_id": "rayhunter_orbic",
-  "device_name": "Rayhunter (Orbic)",
-  "available": true,
-  "recording": true,
-  "current_recording": "1786861508",
-  "completed_recording_count": 5,
-  "total_recording_count": 6,
-  "active_warning": false,
-  "severity": "clear",
-  "warning_count": 0,
-  "last_warning": null,
-  "last_warning_time": null,
-  "report_version": 2,
-  "battery_level": 100,
-  "plugged_in": true,
-  "rayhunter_version": "0.12.0",
-  "system_os": "Linux 3.18.48",
-  "arch": "armv7l",
-  "disk_stats": {
-    "partition": "/data/rayhunter/qmdl",
-    "total_size": "214.7M",
-    "used_size": "10.2M",
-    "available_size": "204.5M",
-    "used_percent": "4%",
-    "mounted_on": "/data/rayhunter/qmdl",
-    "available_bytes": 214437888
-  },
-  "memory_stats": {
-    "total": "159.9M",
-    "used": "137.3M",
-    "free": "22.6M"
-  },
-  "runtime_metadata": {
-    "rayhunter_version": "0.12.0",
-    "system_os": "Linux 3.18.48",
-    "arch": "armv7l"
-  },
-  "battery_status": {
-    "level": 100,
-    "is_plugged_in": true
-  },
-  "current_entry": {
-    "name": "1786861508",
-    "start_time": "2026-08-16T02:25:08.001508736-04:00",
-    "last_message_time": "2026-08-16T05:27:26.336820189-04:00",
-    "qmdl_size_bytes": 456039,
-    "rayhunter_version": "0.12.0",
-    "system_os": "Linux 3.18.48",
-    "arch": "armv7l",
-    "stop_reason": null,
-    "upload_time": null,
-    "gps_mode": 0,
-    "compressed": true
-  },
-  "latest_completed_entry": {
-    "name": "1786861493",
-    "start_time": "2026-08-16T02:24:53.811125408-04:00",
-    "last_message_time": "2026-08-16T02:25:07.457202851-04:00",
-    "qmdl_size_bytes": 630,
-    "rayhunter_version": "0.12.0",
-    "system_os": "Linux 3.18.48",
-    "arch": "armv7l",
-    "stop_reason": null,
-    "upload_time": null,
-    "gps_mode": 0,
-    "compressed": true
-  },
-  "source_endpoints": [
-    "/api/system-stats",
-    "/api/qmdl-manifest",
-    "/api/analysis-report/live"
-  ]
-}
-```
+For an App Store install, replace `local-rayhunter-bridge` with the hostname from the app log.
 
-### Raw Rayhunter data
-
-GET `/api/raw`
-
-Example:
-```sh
-curl -s http://local-rayhunter-bridge:8099/api/raw | jq
-```
-This endpoint returns the full upstream responses from:
-
-- `/api/system-stats`
-- `/api/qmdl-manifest`
-
-Unlike `/api/status`, this data is not bounded and may grow as additional recordings accumulate.
-
-
-### Check only warning state
-```sh
-curl -s http://local-rayhunter-bridge:8099/api/status | jq '{
-  active_warning,
-  severity,
-  warning_count,
-  last_warning,
-  last_warning_time
-}'
-```
-
-### Check recording state
-```sh
-curl -s http://local-rayhunter-bridge:8099/api/status | jq '{
-  recording,
-  current_recording,
-  completed_recording_count,
-  total_recording_count
-}'
-```
-
-### Check battery and system health
-```sh
-curl -s http://local-rayhunter-bridge:8099/api/status | jq '{
-  battery_level,
-  plugged_in,
-  disk_stats,
-  memory_stats
-}'
-```
-
-### Check Rayhunter version
-```sh
-curl -s http://local-rayhunter-bridge:8099/api/status | jq '{
-  rayhunter_version,
-  system_os,
-  arch
-}'
-```
-
-## Failure Handling
-
-The bridge intentionally fails closed from Home Assistant's perspective.
-
-If any of the following become unavailable:
-
-- USB device
-- ADB
-- ADB forwarding
-- Rayhunter HTTP API
-- Rayhunter Bridge API
-
-the Home Assistant coordinator marks Rayhunter entities as **Unavailable**. Check the logs first. 
-
----
-
-## Repository Layout
-
-```text
-rayhunter_bridge/
-├── repository.yaml
-├── README.md
-├── LICENSE
-│
-├── custom_components/
-│   └── rayhunter/
-│       ├── __init__.py
-│       ├── api.py
-│       ├── binary_sensor.py
-│       ├── config_flow.py
-│       ├── const.py
-│       ├── coordinator.py
-│       ├── entity.py
-│       ├── manifest.json
-│       ├── sensor.py
-│       └── translations/
-│           └── en.json
-│
-├── Deviceinfo.png
-├── tool.png
-│
-└── rayhunter_bridge/
-    ├── config.yaml
-    ├── Dockerfile
-    ├── README.md
-    ├── rayhunter_bridge.py
-    └── run.sh
-```
-
----
-
-## Versions
-
-| Component | Version |
-|---|---:|
-| Rayhunter Bridge app | `1.1.2` |
-| Bridge API implementation | `1.1.1` |
-| Home Assistant integration | `0.3.2` |
-| Tested EFF Rayhunter | `0.12.0` |
-
----
-
-## Development Progress
-
-The core integration is functional and has been tested end-to-end with a physical Orbic RC400L running Rayhunter.
-
-Current functionality includes:
-
-- USB detection
-- ADB connection
-- automatic ADB forwarding
-- Rayhunter API access
-- Home Assistant polling
-- recording state
-- device diagnostics
-- live warning detection
-- severity reporting
-- warning-state reset after starting a new recording
-- recovery after reconnecting the Orbic
-
+## Help wanted
 
 If you are in Europe, the Middle East, or Africa and want to help test or donate a TP-Link M7350 for development, please [open an issue](https://github.com/zaneprall/rayhunter_bridge/issues).
-
-## Rayhunter
-
-[Rayhunter](https://github.com/EFForg/rayhunter) is an open-source project from the Electronic Frontier Foundation for detecting potentially suspicious cellular-network behavior.
-
-This Home Assistant project is independent and is **not maintained or endorsed by the Electronic Frontier Foundation**.
-
----
 
 ## License
 
