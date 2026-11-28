@@ -212,73 +212,111 @@ amd64
 
 ## Installation
 
-### 1. Install the Rayhunter Bridge app
+Rayhunter for Home Assistant has two parts, and you need both:
 
+- the **Rayhunter Bridge app**, which connects to the Orbic over USB
+- the **Rayhunter integration**, which adds the Rayhunter device and its entities to Home Assistant
 
-#### Option A: Add this repository to the Home Assistant App Store
+Choose one of the two methods below. Method 1 works on any Home Assistant OS system, including Home Assistant Green and Raspberry Pi.
 
-In Home Assistant, open:
+### Before you start
 
-Settings → Apps → App Store → Repositories
+- Rayhunter is installed on the Orbic RC400L, and ADB is enabled and authorized on it.
+- The Orbic is connected directly to the Home Assistant host with USB.
 
-Add:
+### Method 1: Terminal (recommended)
 
-```text
-https://github.com/zaneprall/rayhunter_bridge
-```
+1. In Home Assistant, go to **Settings → Apps → App Store**, install the **Terminal & SSH** app, start it, and select **Open Web UI**. The community **Advanced SSH & Web Terminal** app also works.
 
-Then install **Rayhunter Bridge**.
+2. Paste these commands into the terminal and press Enter:
 
+   ```sh
+   APPS=/local_apps; [ -d "$APPS" ] || APPS=/addons
+   git clone https://github.com/zaneprall/rayhunter_bridge.git "$APPS/rayhunter-bridge"
+   mkdir -p /homeassistant/custom_components
+   cp -a "$APPS/rayhunter-bridge/custom_components/rayhunter" /homeassistant/custom_components/
+   ha store reload
+   ```
 
-#### Option B: Clone the repository locally
+   This puts the app in your local apps folder and the integration in your Home Assistant configuration folder. The first line picks the right folder for your terminal app: `/local_apps` in Terminal & SSH, `/addons` in Advanced SSH & Web Terminal.
 
-From the Home Assistant SSH/Terminal environment:
+3. Restart Home Assistant: **Settings → System**, the power button in the top right, then **Restart Home Assistant**.
+
+4. Go to **Settings → Apps → App Store**. **Rayhunter Bridge** is listed under **Local apps**. Install it, then start it.
+
+5. Go to **Settings → Devices & services**. Rayhunter appears under **Discovered**. Select **Add**.
+
+#### Updating
+
+Run these commands in the terminal:
 
 ```sh
-git clone https://github.com/zaneprall/rayhunter_bridge.git /addons/rayhunter-bridge
-```
-
-Then reload the Home Assistant App Store:
-
-```sh
+APPS=/local_apps; [ -d "$APPS" ] || APPS=/addons
+git -C "$APPS/rayhunter-bridge" pull
+rm -rf /homeassistant/custom_components/rayhunter
+cp -a "$APPS/rayhunter-bridge/custom_components/rayhunter" /homeassistant/custom_components/
 ha store reload
 ```
 
-The local Rayhunter Bridge app should then appear in the App Store and can be installed normally.
+Then open **Rayhunter Bridge** in **Settings → Apps**, select **Update** if it is offered, and restart Home Assistant.
 
+### Method 2: App Store and HACS
 
-### 2. Connect the Orbic
+Use this method if you already use [HACS](https://hacs.xyz) and prefer not to use a terminal.
 
-Connect the Orbic RC400L directly to the Home Assistant host over USB.
+Install the app:
 
-ADB must already be enabled and authorized on the device.
+1. Go to **Settings → Apps → App Store**, open the menu in the top right, and select **Repositories**.
+2. Add `https://github.com/zaneprall/rayhunter_bridge`.
+3. Install **Rayhunter Bridge**, then start it.
 
-### 3. Install the custom integration
+Install the integration:
 
-The Home Assistant integration is included in [custom_components/rayhunter](custom_components/rayhunter).
+1. In HACS, open the menu in the top right and select **Custom repositories**.
+2. Add `https://github.com/zaneprall/rayhunter_bridge` with the type **Integration**.
+3. Search HACS for **Rayhunter** and select **Download**.
+4. Restart Home Assistant.
+5. Go to **Settings → Devices & services**. Rayhunter appears under **Discovered**. Select **Add**.
 
-Copy that directory to `/config/custom_components/rayhunter`. Installing the bridge app alone does not install the custom integration.
+The App Store and HACS show updates for each part. Update both, then restart Home Assistant.
 
-If you cloned the repository using Option B, run:
+If you use the App Store app but not HACS, install the integration from a terminal instead:
 
 ```sh
-mkdir -p /config/custom_components
-cp -a /addons/rayhunter-bridge/custom_components/rayhunter /config/custom_components/
+rm -rf /tmp/rayhunter && mkdir -p /tmp/rayhunter /homeassistant/custom_components
+curl -fsSL https://github.com/zaneprall/rayhunter_bridge/archive/refs/heads/main.tar.gz | tar -xz -C /tmp/rayhunter
+rm -rf /homeassistant/custom_components/rayhunter
+cp -a /tmp/rayhunter/*/custom_components/rayhunter /homeassistant/custom_components/
+rm -rf /tmp/rayhunter
 ```
 
-If you used Option A, [download the repository ZIP](https://github.com/zaneprall/rayhunter_bridge/archive/refs/heads/main.zip), extract it, and copy `custom_components/rayhunter` to the same destination.
+Then restart Home Assistant. Run the same commands again to update.
 
-Then restart Home Assistant Core.
+Do not install the app with both methods. Only one copy of the app can use the Orbic's USB connection.
 
-A packaged integration installation method may be added later.
+### If Rayhunter is not discovered
 
-### 4. Start Rayhunter Bridge
+Go to **Settings → Devices & services → Add integration**, choose **Rayhunter**, and enter the bridge URL:
 
-Start the Rayhunter Bridge app.
+- Method 1: `http://local-rayhunter-bridge:8099` (filled in for you)
+- Method 2: the URL in the app's **Log** tab, on the line that starts with `Published Rayhunter discovery information:`
 
-The app publishes Supervisor discovery information, allowing Home Assistant to discover the internal bridge address automatically.
+### Testing a development branch
 
-Manual integration configuration remains available as a fallback.
+Testers using Method 1 can switch to a branch with:
+
+```sh
+APPS=/local_apps; [ -d "$APPS" ] || APPS=/addons
+cd "$APPS/rayhunter-bridge"
+git fetch
+git checkout BRANCH_NAME
+git pull
+rm -rf /homeassistant/custom_components/rayhunter
+cp -a custom_components/rayhunter /homeassistant/custom_components/
+ha store reload
+```
+
+Then update **Rayhunter Bridge** from its app page and restart Home Assistant. To go back, run the same commands with `main` as the branch name.
 
 ---
 ## API Examples
@@ -511,6 +549,7 @@ the Home Assistant coordinator marks Rayhunter entities as **Unavailable**. Chec
 ```text
 rayhunter_bridge/
 ├── repository.yaml
+├── hacs.json
 ├── README.md
 ├── LICENSE
 │
