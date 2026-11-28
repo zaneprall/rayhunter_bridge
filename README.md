@@ -109,7 +109,7 @@ For an App Store install, replace `local-rayhunter-bridge` with the hostname fro
 
 ## Help wanted
 
-If you are in Europe, the Middle East, or Africa and want to help test or donate a TP-Link M7350 for development, please [open an issue](https://github.com/zaneprall/rayhunter_bridge/issues).
+If you want to help test or donate a TP-Link M7350 for development, please [open an issue](https://github.com/zaneprall/rayhunter_bridge/issues).
 
 ## License
 
