@@ -1,5 +1,5 @@
 name: Rayhunter Bridge
-version: "1.1.3"
+version: "1.1.4"
 slug: rayhunter-bridge
 description: USB/ADB bridge exposing EFF Rayhunter state to Home Assistant
 url: https://github.com/zaneprall/rayhunter_bridge
@@ -22,10 +22,8 @@ udev: true
 discovery:
   - rayhunter
 
-# Known-working capability set.
-# Privilege reduction will be tested separately.
-privileged:
-  - SYS_ADMIN
+# No extra capabilities: usb: true already gives the app the USB
+# device nodes, and ADB only needs to open them.
 
 options:
   http_timeout: 3

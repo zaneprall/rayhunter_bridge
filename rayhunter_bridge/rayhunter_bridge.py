@@ -29,7 +29,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 
-BRIDGE_VERSION = "1.1.3"
+BRIDGE_VERSION = "1.1.4"
 API_VERSION = 1
 
 BASE = os.getenv(

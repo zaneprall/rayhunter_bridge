@@ -262,7 +262,7 @@ curl http://local-rayhunter-bridge:8099/healthz
 Example response:
 
 ```json
-{"ok":true,"api_version":1,"bridge_version":"1.1.3"}
+{"ok":true,"api_version":1,"bridge_version":"1.1.4"}
 ```
 
 
@@ -292,7 +292,7 @@ Example response:
 ```json
 {
   "api_version": 1,
-  "bridge_version": "1.1.3",
+  "bridge_version": "1.1.4",
   "device_id": "rayhunter_orbic",
   "device_name": "Rayhunter (Orbic)",
   "available": true,
@@ -479,8 +479,8 @@ rayhunter_bridge/
 
 | Component | Version |
 |---|---:|
-| Rayhunter Bridge app | `1.1.3` |
-| Bridge API implementation | `1.1.3` |
+| Rayhunter Bridge app | `1.1.4` |
+| Bridge API implementation | `1.1.4` |
 | Home Assistant integration | `0.3.3` |
 | Tested EFF Rayhunter | `0.12.0` |
 
