@@ -71,7 +71,7 @@ async def async_setup_entry(
                 coordinator
             ),
 
-            RayhunterPluggedInSensor(
+            RayhunterChargingSensor(
                 coordinator
             ),
 
@@ -203,16 +203,23 @@ class RayhunterRecordingSensor(
         )
 
 
-class RayhunterPluggedInSensor(
+class RayhunterChargingSensor(
     RayhunterEntity,
     BinarySensorEntity,
 ):
-    """Whether Orbic reports external power."""
+    """
+    Whether the Orbic is charging.
 
-    _attr_name = "Plugged in"
+    Rayhunter reports this as is_plugged_in, but on the Orbic it reads
+    the charger's enable flag, which turns off once the battery is
+    full. It is not a plug sensor, and while the bridge can reach the
+    Orbic over USB the Orbic is always plugged in.
+    """
+
+    _attr_name = "Charging"
 
     _attr_device_class = (
-        BinarySensorDeviceClass.PLUG
+        BinarySensorDeviceClass.BATTERY_CHARGING
     )
 
     def __init__(
@@ -225,6 +232,8 @@ class RayhunterPluggedInSensor(
             coordinator
         )
 
+        # Unchanged from when this was "Plugged in", so the entity ID and
+        # history carry over.
         self._attr_unique_id = (
             f"{coordinator.data['device_id']}"
             "_plugged_in"
@@ -234,7 +243,7 @@ class RayhunterPluggedInSensor(
     def is_on(
         self,
     ) -> bool | None:
-        """Return external-power state."""
+        """Return charging state."""
 
         value = self.coordinator.data.get(
             "plugged_in"

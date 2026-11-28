@@ -94,7 +94,7 @@ The bridge communicates directly with Rayhunter's HTTP API. MQTT, Mosquitto, and
 | **Active warning** | Indicates whether Rayhunter has detected a Low, Medium, or High severity event |
 | **Warning severity** | Highest warning severity observed during the current recording |
 | **Recording** | Indicates whether Rayhunter is currently recording |
-| **Plugged in** | Orbic external-power state |
+| **Charging** | Whether the Orbic is charging. The Orbic stops charging once its battery is full, so this shows Not charging at 100% even while it is plugged in. |
 | **Storage low** | On when the Orbic has less than 10 MB free, or when Rayhunter stopped recording because the disk filled up |
 
 ### Controls
