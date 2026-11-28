@@ -73,6 +73,9 @@ The bridge communicates directly with Rayhunter's HTTP API. MQTT, Mosquitto, and
 - Recording state and metadata
 - Battery and charging status
 - Storage statistics
+- Storage low alert, including when Rayhunter stops recording because the Orbic is full
+- Button to delete old recordings
+- Optional automatic cleanup of old recordings
 - Memory statistics
 - Rayhunter runtime information
 - Home Assistant Supervisor discovery
@@ -92,6 +95,13 @@ The bridge communicates directly with Rayhunter's HTTP API. MQTT, Mosquitto, and
 | **Warning severity** | Highest warning severity observed during the current recording |
 | **Recording** | Indicates whether Rayhunter is currently recording |
 | **Plugged in** | Orbic external-power state |
+| **Storage low** | On when the Orbic has less than 10 MB free, or when Rayhunter stopped recording because the disk filled up |
+
+### Controls
+
+| Entity | Description |
+|---|---|
+| **Delete old recordings** | Deletes finished recordings older than 14 days (configurable). See [Storage](#storage). |
 
 ### Diagnostics
 
@@ -141,6 +151,34 @@ For Home Assistant:
 - Starting a new recording resets the current warning state.
 
 If communication with Rayhunter is lost, the integration becomes **Unavailable** instead of incorrectly reporting a safe state.
+
+---
+
+## Storage
+
+The Orbic has about 215 MB for recordings, and Rayhunter does not delete old recordings on its own. When less than 1 MB is free, Rayhunter stops recording and does not start again by itself. Nothing is monitored until a new recording is started.
+
+**Storage low** turns on when less than 10 MB is free, or when Rayhunter has stopped recording because the disk filled up. Use it in an automation to get notified.
+
+**Delete old recordings** deletes finished recordings that last received data more than `delete_older_than_days` days ago (14 by default). Age is measured on the Orbic's own clock, so a wrong clock on the Orbic does not make every recording look old. A notification shows what was deleted and how much space was freed.
+
+**Automatic cleanup** is off by default. When it is on and less than `auto_cleanup_free_mb` is free (20 MB by default), the app deletes the oldest finished recordings, one per minute, until enough space is free. If Rayhunter had stopped recording because the disk was full, the app starts a new recording once there is space again.
+
+Neither the button nor automatic cleanup deletes:
+
+- the recording in progress
+- recordings that contain a Low, Medium, or High warning
+- recordings whose analysis report cannot be read
+
+If only those recordings are left, Storage low stays on until you download and delete them from the Rayhunter web interface.
+
+These are set in the app's Configuration tab:
+
+| Option | Default | Description |
+|---|---:|---|
+| `delete_older_than_days` | `14` | Age used by the Delete old recordings button |
+| `auto_cleanup` | `false` | Turn automatic cleanup on |
+| `auto_cleanup_free_mb` | `20` | Automatic cleanup starts when less than this much space is free |
 
 ---
 
@@ -245,7 +283,7 @@ Manual integration configuration remains available as a fallback.
 ---
 ## API Examples
 
-The Rayhunter Bridge exposes a small read-only HTTP API on port `8099`.
+The Rayhunter Bridge exposes a small HTTP API on port `8099`. It is read-only apart from `POST /api/recordings/delete-old`, which only Home Assistant may call.
 
 The examples below use the internal hostname for a local app installation, `local-rayhunter-bridge`. For an App Store repository installation, use the bridge hostname discovered by Home Assistant. Run these commands from an environment that can reach the app's internal network.
 
@@ -262,7 +300,7 @@ curl http://local-rayhunter-bridge:8099/healthz
 Example response:
 
 ```json
-{"ok":true,"api_version":1,"bridge_version":"1.1.4"}
+{"ok":true,"api_version":1,"bridge_version":"1.2.0"}
 ```
 
 
@@ -292,7 +330,7 @@ Example response:
 ```json
 {
   "api_version": 1,
-  "bridge_version": "1.1.4",
+  "bridge_version": "1.2.0",
   "device_id": "rayhunter_orbic",
   "device_name": "Rayhunter (Orbic)",
   "available": true,
@@ -360,6 +398,12 @@ Example response:
     "gps_mode": 0,
     "compressed": true
   },
+  "storage_cleanup": {
+    "delete_older_than_days": 14,
+    "auto_cleanup": false,
+    "auto_cleanup_free_mb": 20,
+    "last_cleanup": null
+  },
   "source_endpoints": [
     "/api/system-stats",
     "/api/qmdl-manifest",
@@ -382,6 +426,28 @@ This endpoint returns the full upstream responses from:
 - `/api/qmdl-manifest`
 
 Unlike `/api/status`, this data is not bounded and may grow as additional recordings accumulate.
+
+### Delete old recordings
+
+POST `/api/recordings/delete-old`
+
+Used by the **Delete old recordings** button. The bridge only accepts this request from Home Assistant; other apps get `403`. See [Storage](#storage) for what is deleted.
+
+Example response:
+
+```json
+{
+  "time": "2026-11-28T20:00:00+00:00",
+  "trigger": "button",
+  "older_than_days": 14,
+  "deleted": 2,
+  "kept_with_warnings": 1,
+  "kept_unchecked": 0,
+  "free_bytes_before": 1835008,
+  "free_bytes_after": 8126464,
+  "error": null
+}
+```
 
 
 ### Check only warning state
@@ -453,6 +519,7 @@ rayhunter_bridge/
 │       ├── __init__.py
 │       ├── api.py
 │       ├── binary_sensor.py
+│       ├── button.py
 │       ├── config_flow.py
 │       ├── const.py
 │       ├── coordinator.py
@@ -470,7 +537,9 @@ rayhunter_bridge/
     ├── Dockerfile
     ├── README.md
     ├── rayhunter_bridge.py
-    └── run.sh
+    ├── run.sh
+    └── translations/
+        └── en.yaml
 ```
 
 ---
@@ -479,9 +548,9 @@ rayhunter_bridge/
 
 | Component | Version |
 |---|---:|
-| Rayhunter Bridge app | `1.1.4` |
-| Bridge API implementation | `1.1.4` |
-| Home Assistant integration | `0.3.3` |
+| Rayhunter Bridge app | `1.2.0` |
+| Bridge API implementation | `1.2.0` |
+| Home Assistant integration | `0.4.0` |
 | Tested EFF Rayhunter | `0.12.0` |
 
 ---

@@ -16,6 +16,22 @@ from homeassistant.helpers.entity_platform import (
 
 from . import RayhunterConfigEntry
 from .entity import RayhunterEntity
+from .sensor import (
+    _nested_dict,
+    _parse_rayhunter_size_bytes,
+)
+
+
+# Storage low turns on below this much free space. Rayhunter itself
+# stops recording below 1 MB.
+STORAGE_LOW_BYTES = 10 * 1024 * 1024
+
+# Rayhunter's stop_reason when it stops a recording because the disk
+# is full or nearly full.
+DISK_STOP_MARKERS = (
+    "disk space critically low",
+    "disk full",
+)
 
 
 def _current_entry(
@@ -60,6 +76,10 @@ async def async_setup_entry(
             ),
 
             RayhunterCurrentRecordingCompressedSensor(
+                coordinator
+            ),
+
+            RayhunterStorageLowSensor(
                 coordinator
             ),
         ]
@@ -276,3 +296,103 @@ class RayhunterCurrentRecordingCompressedSensor(
             return None
 
         return bool(value)
+
+
+class RayhunterStorageLowSensor(
+    RayhunterEntity,
+    BinarySensorEntity,
+):
+    """Whether the Orbic is running out of space for recordings."""
+
+    _attr_name = "Storage low"
+
+    _attr_device_class = (
+        BinarySensorDeviceClass.PROBLEM
+    )
+
+    def __init__(
+        self,
+        coordinator,
+    ) -> None:
+        """Initialize entity."""
+
+        super().__init__(
+            coordinator
+        )
+
+        self._attr_unique_id = (
+            f"{coordinator.data['device_id']}"
+            "_storage_low"
+        )
+
+    def _reason(
+        self,
+    ) -> str | None:
+        """Return why storage is low, or None."""
+
+        data = self.coordinator.data
+
+        disk = _nested_dict(
+            data,
+            "disk_stats",
+        )
+
+        free = disk.get(
+            "available_bytes"
+        )
+
+        if (
+            not isinstance(free, (int, float))
+            or isinstance(free, bool)
+        ):
+            free = _parse_rayhunter_size_bytes(
+                disk.get(
+                    "available_size"
+                )
+            )
+
+        latest = _nested_dict(
+            data,
+            "latest_completed_entry",
+        )
+
+        stop_reason = str(
+            latest.get("stop_reason")
+            or ""
+        ).lower()
+
+        if (
+            not data.get("recording")
+            and any(
+                marker in stop_reason
+                for marker in DISK_STOP_MARKERS
+            )
+        ):
+            return "recording_stopped"
+
+        if (
+            free is not None
+            and free < STORAGE_LOW_BYTES
+        ):
+            return "low_free_space"
+
+        return None
+
+    @property
+    def is_on(
+        self,
+    ) -> bool:
+        """Return storage state."""
+
+        return self._reason() is not None
+
+    @property
+    def extra_state_attributes(
+        self,
+    ) -> dict[str, Any]:
+        """Explain the state."""
+
+        return {
+            "reason":
+                self._reason(),
+        }

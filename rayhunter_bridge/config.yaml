@@ -1,5 +1,5 @@
 name: Rayhunter Bridge
-version: "1.1.4"
+version: "1.2.0"
 slug: rayhunter-bridge
 description: USB/ADB bridge exposing EFF Rayhunter state to Home Assistant
 url: https://github.com/zaneprall/rayhunter_bridge
@@ -32,6 +32,9 @@ options:
   device_id: "rayhunter_orbic"
   device_name: "Rayhunter (Orbic)"
   adb_serial: ""
+  delete_older_than_days: 14
+  auto_cleanup: false
+  auto_cleanup_free_mb: 20
 
 schema:
   http_timeout: float
@@ -40,3 +43,6 @@ schema:
   device_id: str
   device_name: str
   adb_serial: str
+  delete_older_than_days: int(1,)
+  auto_cleanup: bool
+  auto_cleanup_free_mb: int(2,200)

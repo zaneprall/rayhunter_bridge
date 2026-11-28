@@ -73,3 +73,53 @@ class RayhunterClient:
             )
 
         return data
+
+    async def async_delete_old_recordings(self) -> dict[str, Any]:
+        """Ask the bridge to delete old recordings."""
+
+        url = f"{self._base_url}/api/recordings/delete-old"
+
+        try:
+            # Reading each recording's analysis report can take a while.
+            async with asyncio.timeout(300):
+                response = await self._session.post(url)
+
+                # Bridge versions before 1.2.0 have no POST endpoints.
+                if response.status in (404, 501):
+                    response.release()
+
+                    raise RayhunterApiError(
+                        "This version of the Rayhunter Bridge app cannot "
+                        "delete recordings. Update the app to 1.2.0 or newer."
+                    )
+
+                try:
+                    data = await response.json(content_type=None)
+
+                except ValueError:
+                    data = None
+
+        except TimeoutError as exc:
+            raise RayhunterApiError(
+                "Timed out waiting for Rayhunter Bridge to delete recordings"
+            ) from exc
+
+        except ClientError as exc:
+            raise RayhunterApiError(
+                f"Unable to communicate with Rayhunter Bridge: {exc}"
+            ) from exc
+
+        if not isinstance(data, dict):
+            raise RayhunterApiError(
+                f"Rayhunter Bridge returned HTTP {response.status}"
+            )
+
+        if response.status != 200 or data.get("error"):
+            raise RayhunterApiError(
+                str(
+                    data.get("error")
+                    or f"Rayhunter Bridge returned HTTP {response.status}"
+                )
+            )
+
+        return data

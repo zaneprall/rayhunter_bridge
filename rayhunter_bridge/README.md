@@ -10,6 +10,7 @@ The app manages:
 - Rayhunter API access
 - Rayhunter analyzer parsing
 - Home Assistant discovery
+- Optional cleanup of old Rayhunter recordings
 
 MQTT is not required.
 

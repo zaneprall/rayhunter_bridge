@@ -12,12 +12,19 @@ DEVICE_ID="$(bashio::config 'device_id' || echo rayhunter_orbic)"
 DEVICE_NAME="$(bashio::config 'device_name' || echo 'Rayhunter (Orbic)')"
 ADB_SERIAL="$(bashio::config 'adb_serial' || true)"
 
+DELETE_OLDER_THAN_DAYS="$(bashio::config 'delete_older_than_days' || echo 14)"
+AUTO_CLEANUP="$(bashio::config 'auto_cleanup' || echo false)"
+AUTO_CLEANUP_FREE_MB="$(bashio::config 'auto_cleanup_free_mb' || echo 20)"
+
 export RAYHUNTER_BASE="http://127.0.0.1:18080"
 export DEVICE_ID
 export DEVICE_NAME
 export HTTP_TIMEOUT
 export HTTP_RETRIES
 export HTTP_BACKOFF_BASE
+export DELETE_OLDER_THAN_DAYS
+export AUTO_CLEANUP
+export AUTO_CLEANUP_FREE_MB
 
 bashio::log.info "============================================================"
 bashio::log.info "Rayhunter Bridge startup"
